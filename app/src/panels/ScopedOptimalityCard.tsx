@@ -43,7 +43,7 @@ export default function ScopedOptimalityCard({
   return (
     <ScopedOptimalityPanel
       caption={selection === null ? null : `${nodeCaption(selection.node)} · ${selection.path}`}
-      hint={`Select a CostTree container to compute its R0/R5/R6/R7 ladder over the whole ${result.kind}.`}
+      hint={`Nothing selected: pick a container in the cost tree, then Compute over the whole ${result.kind}.`}
       resetKey={selection === null ? null : `${result.id}:${selection.path}`}
       artifact={
         available && selection !== null

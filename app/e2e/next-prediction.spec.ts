@@ -128,14 +128,13 @@ const SCOPED = {
     r5_hardware_limit: { value_gpu_seconds: 0.01, unit: 'gpu_seconds', definition: 'floor' },
   },
   omitted_rungs: [],
-  provenance: {},
+  provenance: { fused_communication_leaves: { status: 'declared', leaves: {} } },
 };
 const RUNGS = {
   real: 2.5,
   busy: 2.5,
   balanced: 2,
   per_config_best: 1.8,
-  ignore_network: 1.7,
   sustained_limit: 1.65,
   achievable_limit: 1.6,
   hardware_limit: 1.5,
@@ -155,7 +154,6 @@ const LADDER = {
       rungs: {
         balanced: 2,
         per_config_best: 1.8,
-        ignore_network: 1.7,
         sustained_limit: 1.65,
         achievable_limit: 1.6,
         hardware_limit: 1.5,
@@ -186,8 +184,7 @@ const WATERFALL = {
       idle: 0,
       imbalance: 0.5,
       batching: 0.2,
-      communication: 0.1,
-      kernel_gap: 0.05,
+      kernel_gap: 0.15,
       power_gap: 0.05,
       hardware_gap: 0.1,
       hardware_optimal: 1.5,
@@ -275,7 +272,10 @@ test('reproduces the timing prediction workbench and stores its mode in Location
   await expect(page).toHaveURL(/o\.ladder-granularity=component/);
   await expect(page).toHaveURL(/o\.ladder-normalization=per_call/);
   await page.getByRole('button', { name: 'Compute' }).click();
-  await expect(page.getByText(/resolved attention projection/)).toBeVisible();
+  await expect(page.getByText(/attention projection · 1 kernel/)).toBeVisible();
+  await expect(
+    page.getByTestId('scoped-optimality-card').getByText('Hardware limit', { exact: true }),
+  ).toBeVisible();
   await page.getByTestId('scoped-optimality-card').click();
   await expect(page).toHaveURL(/o\.evidence-panel=scoped-optimality/);
 });

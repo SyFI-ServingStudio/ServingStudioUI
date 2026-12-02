@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { TEST_KERNEL_KINDS } from '../../src/test/kernelKinds';
+import { TEST_KERNEL_KINDS_WIRE } from '../../src/test/kernelKinds';
 
 /**
  * The kernel kinds' DOC titles and categories, as the Analyzer serves them:
@@ -9,6 +9,6 @@ import { TEST_KERNEL_KINDS } from '../../src/test/kernelKinds';
  */
 export async function serveKernelKinds(page: Page): Promise<void> {
   await page.route('**/api/analyzer/v1/kernel-kinds', (route) =>
-    route.fulfill({ json: { schema_version: 1, ...TEST_KERNEL_KINDS } }),
+    route.fulfill({ json: TEST_KERNEL_KINDS_WIRE }),
   );
 }

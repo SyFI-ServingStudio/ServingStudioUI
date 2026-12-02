@@ -108,7 +108,6 @@ export function normalizeLadderPerCall<T extends OptimalityKernelLadderData>(
     const rungs: OptimalityKernelRungs = {
       balanced: kernel.rungs.balanced / divisor,
       perConfigBest: kernel.rungs.perConfigBest / divisor,
-      ignoreNetwork: kernel.rungs.ignoreNetwork / divisor,
       sustainedLimit: kernel.rungs.sustainedLimit / divisor,
       achievableLimit: kernel.rungs.achievableLimit / divisor,
       hardwareLimit: kernel.rungs.hardwareLimit / divisor,
@@ -129,7 +128,6 @@ export function normalizeLadderPerCall<T extends OptimalityKernelLadderData>(
 const ADDITIVE_RUNGS = [
   'balanced',
   'perConfigBest',
-  'ignoreNetwork',
   'sustainedLimit',
   'achievableLimit',
   'hardwareLimit',
@@ -155,7 +153,6 @@ export function groupLadderByComponent<T extends OptimalityKernelLadderData>(
     const rungs: OptimalityKernelRungs = {
       balanced: 0,
       perConfigBest: 0,
-      ignoreNetwork: 0,
       sustainedLimit: 0,
       achievableLimit: 0,
       hardwareLimit: 0,

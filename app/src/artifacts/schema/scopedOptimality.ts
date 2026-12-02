@@ -18,6 +18,10 @@ export interface ScopedOptimalityReport {
   readonly descendantLeaves: readonly string[];
   readonly rungs: readonly ScopedOptimalityRung[];
   readonly omittedRungs: readonly { readonly rung: string; readonly reason: string }[];
+  /** Selected leaves whose kernel kind fuses communication into compute (slot
+   * name -> kind), or null when the Analyzer could not read the kind DOCs. Every
+   * rung keeps them local kernels, so their gap includes that network time. */
+  readonly fusedCommunicationLeaves: Readonly<Record<string, string>> | null;
 }
 
 export class IncompatibleScopedOptimalityError extends Error {
@@ -61,6 +65,12 @@ const reportSchema = z.object({
   }),
   rungs: z.record(z.string(), rungSchema),
   omitted_rungs: z.array(omittedRungSchema),
+  provenance: z.object({
+    fused_communication_leaves: z.union([
+      z.object({ status: z.literal('declared'), leaves: z.record(z.string(), z.string()) }),
+      z.object({ status: z.literal('unavailable'), reason: z.string() }),
+    ]),
+  }),
 });
 
 export function parseAnalyzerV1ScopedOptimality(input: unknown): ScopedOptimalityReport {
@@ -96,5 +106,9 @@ export function parseAnalyzerV1ScopedOptimality(input: unknown): ScopedOptimalit
       rung: omission.rung,
       reason: omission.reason,
     })),
+    fusedCommunicationLeaves:
+      parsed.provenance.fused_communication_leaves.status === 'declared'
+        ? parsed.provenance.fused_communication_leaves.leaves
+        : null,
   };
 }

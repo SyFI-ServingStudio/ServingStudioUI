@@ -33,6 +33,13 @@ export interface ChartCardProps {
   readonly empty?: string;
   readonly controls?: ReactNode;
   readonly height?: number;
+  /** A fuller chart for the expanded view, opened full screen; `contentHeight`
+   * makes it scroll. Without this the expanded view shows `option`. */
+  readonly focus?: {
+    readonly option: EChartsOption;
+    readonly contentHeight?: number;
+    readonly interactionHint?: string;
+  };
 }
 
 const cardSx: EvidenceSurfaceCardProps['sx'] = {
@@ -87,6 +94,7 @@ function ChartCardContent({
   controls,
   height = 216,
   evidence,
+  focus,
 }: ChartCardProps) {
   const openFocus = useOpenChartFocus();
   return (
@@ -96,7 +104,13 @@ function ChartCardContent({
           className="expand"
           aria-label={`Expand ${title}`}
           size="small"
-          onClick={() => openFocus({ title, caption: caption ?? note ?? '', option })}
+          onClick={() =>
+            openFocus(
+              focus === undefined
+                ? { title, caption: caption ?? note ?? '', option }
+                : { title, caption: caption ?? note ?? '', fullScreen: true, ...focus },
+            )
+          }
           sx={{
             position: 'absolute',
             top: 12,

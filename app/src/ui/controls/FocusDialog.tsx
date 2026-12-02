@@ -72,11 +72,23 @@ export default function FocusDialog() {
             </IconButton>
           </Stack>
           <Box
+            data-testid="focus-chart-viewport"
             sx={
-              focus.fullScreen === true ? { flex: 1, minHeight: 0 } : { height: 'min(60vh,540px)' }
+              focus.fullScreen === true
+                ? { flex: 1, minHeight: 0, overflowY: 'auto' }
+                : { height: 'min(60vh,540px)' }
             }
           >
-            <EChart option={focus.option} ariaLabel={`${focus.title}. ${focus.caption}`} />
+            <Box
+              sx={{
+                height:
+                  focus.fullScreen === true && focus.contentHeight !== undefined
+                    ? `max(100%, ${focus.contentHeight}px)`
+                    : '100%',
+              }}
+            >
+              <EChart option={focus.option} ariaLabel={`${focus.title}. ${focus.caption}`} />
+            </Box>
           </Box>
         </>
       )}

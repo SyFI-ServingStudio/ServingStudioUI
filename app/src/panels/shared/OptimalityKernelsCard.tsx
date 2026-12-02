@@ -6,6 +6,7 @@ import {
   OPTIMALITY_KERNEL_FAMILIES,
   OPTIMALITY_KERNEL_NECESSARY_WORK_FAMILIES,
   optimalityStackOption,
+  withNetworkHardwareGap,
 } from './optimalityOption';
 import { CHART_THEME } from '../../ui/charts/platform';
 import ChartCard, { type ChartEvidenceSelection } from '../../ui/controls/ChartCard';
@@ -17,6 +18,9 @@ import {
 import { tokens } from '../../ui/theme';
 
 type ScaleMode = 'real' | 'normalized';
+
+/** Chart height that gives every kernel row the same thickness. */
+const rowsHeight = (rowCount: number): number => Math.max(200, rowCount * 26 + 96);
 
 function unavailableMessage(projection: KernelHeadroomProjection): string {
   if (projection.status === 'scope_missing') return projection.reason;
@@ -33,7 +37,7 @@ function unavailableMessage(projection: KernelHeadroomProjection): string {
 }
 
 /** Per-kernel headroom: each location's balanced Real GPU·seconds split into
- * batching / communication / kernel-gap / hardware-gap / hardware-optimal
+ * batching / kernel-gap / hardware-gap / hardware-optimal
  * (top-N + `other`). */
 export interface OptimalityKernelsCardProps {
   idx?: string;
@@ -77,6 +81,27 @@ export default function OptimalityKernelsCard({
   const attributionDescription = hasNecessaryWork
     ? `R5 is split into necessary and redundant work; a red diamond marks ${projection.underAccountedKernelCount} location(s) where the independent necessary floor exceeds R5 by more than the analyzer's 0.5% sampling tolerance.`
     : 'R5 remains the hardware-optimal floor because mapped necessary work is unavailable for this scope.';
+  const baseFamilies = hasNecessaryWork
+    ? OPTIMALITY_KERNEL_NECESSARY_WORK_FAMILIES
+    : OPTIMALITY_KERNEL_FAMILIES;
+  const families = projection.rows.some((row) => row.values.hardwareGapNetwork !== undefined)
+    ? withNetworkHardwareGap(baseFamilies)
+    : baseFamilies;
+  const stackOptions = { normalized: scaleMode === 'normalized' };
+  // The card keeps the top locations plus `other`; the expanded view lists
+  // every location and scrolls.
+  const allKernels =
+    projection.collapsedKernelCount > 0
+      ? projectKernelHeadroom(ladderProjection, Number.POSITIVE_INFINITY)
+      : null;
+  const focus =
+    reportable && allKernels?.status === 'ready'
+      ? {
+          option: optimalityStackOption(allKernels.rows, families, CHART_THEME, stackOptions),
+          contentHeight: rowsHeight(allKernels.rows.length),
+          interactionHint: `All ${allKernels.rows.length} kernel locations; scroll to see the rest.`,
+        }
+      : undefined;
   const controls = (
     <ToggleButtonGroup
       exclusive
@@ -113,19 +138,13 @@ export default function OptimalityKernelsCard({
       controls={controls}
       option={
         reportable
-          ? optimalityStackOption(
-              projection.rows,
-              hasNecessaryWork
-                ? OPTIMALITY_KERNEL_NECESSARY_WORK_FAMILIES
-                : OPTIMALITY_KERNEL_FAMILIES,
-              CHART_THEME,
-              { normalized: scaleMode === 'normalized' },
-            )
+          ? optimalityStackOption(projection.rows, families, CHART_THEME, stackOptions)
           : null
       }
-      height={Math.max(200, projection.rows.length * 26 + 96)}
+      focus={focus}
+      height={rowsHeight(projection.rows.length)}
       empty={reportable ? undefined : 'No per-kernel GPU·seconds recorded.'}
-      caption={`Each kernel location's balanced GPU·seconds, split by R2-R3 batching loss, R3-R4 communication cost, R4-R4a kernel gap (versus the sustained back-to-back GEMM or large copy rate on this GPU), R4a-R4b power gap (sustained versus the best measured short kernel, which runs at boost clock), and R4b-R5 hardware gap (that best kernel versus the spec sheet). ${attributionDescription} Idle and critical-path imbalance are aggregate-only. ${scaleDescription}`}
+      caption={`Each kernel location's balanced GPU·seconds, split by R2-R3 batching loss, R3-R4a kernel gap (versus the sustained back-to-back GEMM or large copy rate on this GPU; a collective versus its best measured bus bandwidth), R4a-R4b power gap (sustained versus the best measured short kernel, which runs at boost clock), and R4b-R5 hardware gap (that best kernel versus the spec sheet; a collective's, in its own network band, its best bus bandwidth versus the one-way interconnect). ${attributionDescription} Idle and critical-path imbalance are aggregate-only. ${scaleDescription}`}
     />
   );
 }

@@ -22,6 +22,13 @@ const body = {
     r0_measured: { value_gpu_seconds: 0.5, unit: 'gpu_seconds', definition: 'measured' },
   },
   omitted_rungs: [{ rung: 'r7_scope_fused_necessary', reason: 'unavailable' }],
+  provenance: {
+    fused_communication_leaves: {
+      status: 'declared',
+      leaves: { 'unified.qk_norm.fused': 'fused_ag_gemm' },
+      definition: 'selected leaves whose kernel kind moves data between GPUs',
+    },
+  },
 };
 
 describe('parseAnalyzerV1ScopedOptimality', () => {
@@ -33,7 +40,16 @@ describe('parseAnalyzerV1ScopedOptimality', () => {
       matchedWorkers: 4,
       matchedRows: 32,
       rungs: [{ key: 'r0_measured', gpuSeconds: 0.5, definition: 'measured' }],
+      fusedCommunicationLeaves: { 'unified.qk_norm.fused': 'fused_ag_gemm' },
     });
+  });
+
+  it('reads fused-communication leaves the Analyzer could not classify as unknown', () => {
+    const unavailable = {
+      ...body,
+      provenance: { fused_communication_leaves: { status: 'unavailable', reason: 'no DOCs' } },
+    };
+    expect(parseAnalyzerV1ScopedOptimality(unavailable).fusedCommunicationLeaves).toBeNull();
   });
 
   it('rejects incompatible schema versions with the received version', () => {

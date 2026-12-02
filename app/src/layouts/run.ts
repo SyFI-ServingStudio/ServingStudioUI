@@ -101,7 +101,7 @@ const OPTIMALITY: Section = {
   frame: {
     idx: '03',
     title: 'Optimality analysis',
-    sub: 'R0-R5 · batching · communication · hardware headroom',
+    sub: 'R0-R7 · batching · kernel · hardware headroom',
     accent: 'optimality',
   },
   panels: ['run.optimality'],

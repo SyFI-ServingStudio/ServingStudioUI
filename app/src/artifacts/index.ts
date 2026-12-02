@@ -109,6 +109,7 @@ export type {
   KernelInputDistributionRef,
   HardwareGpuRef,
   KernelKinds,
+  KernelKindEntry,
   KernelKindsRef,
   KernelMeasurementDescriptorRef,
   KernelMeasurementSummaryRef,

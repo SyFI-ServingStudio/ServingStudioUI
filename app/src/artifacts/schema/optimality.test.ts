@@ -1,13 +1,13 @@
 /**
- * The R4a sustained-limit and R4b achievable-peak rungs, with their kernel and
- * power gaps, as the optimality decoder reads them.
+ * The R3 -> R4a -> R4b -> R5 rungs, with their kernel, power and hardware gaps,
+ * as the optimality decoder reads them.
  *
- * The analyzer splits the old R4-R5 hardware gap twice: R4a prices work at the
- * sustained back-to-back GEMM or copy rate and R4b at the best measured short
- * kernel, so `kernel_gap = R4 - R4a`, `power_gap = R4a - R4b` and
- * `hardware_gap = R4b - R5`. The buckets must still reconcile with the bar
- * total. Payloads analyzed before a rung existed lack its keys; they read as
- * R4b = R4 and R4a = R4b with zero gaps rather than as incompatible.
+ * R4a prices work at the sustained back-to-back GEMM or copy rate (a collective
+ * at its best measured bus bandwidth) and R4b at the best measured short kernel,
+ * so `kernel_gap = R3 - R4a`, `power_gap = R4a - R4b` and
+ * `hardware_gap = R4b - R5`. The buckets must reconcile with the bar total, and
+ * every rung and gap is required: there is no communication bucket and no
+ * ignore-network rung.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -60,12 +60,18 @@ function ladder(rungs: Record<string, number>, kernelRungs: Record<string, numbe
   };
 }
 
-const BASE_BUCKETS = { idle: 0, imbalance: 1, batching: 2, communication: 1 };
+const BASE_BUCKETS = { idle: 0, imbalance: 1, batching: 3 };
 
 describe('optimality kernel and power gaps', () => {
   it('reconciles a waterfall whose hardware gap is split at R4a', () => {
     const decoded = decodeAnalyzerV1IterationOptimalityWaterfall(
-      waterfall({ ...BASE_BUCKETS, kernel_gap: 1.5, hardware_gap: 0.5, hardware_optimal: 4 }),
+      waterfall({
+        ...BASE_BUCKETS,
+        kernel_gap: 1.5,
+        power_gap: 0,
+        hardware_gap: 0.5,
+        hardware_optimal: 4,
+      }),
       WORKER,
       '7',
     );
@@ -92,29 +98,52 @@ describe('optimality kernel and power gaps', () => {
   it('rejects a waterfall that drops the kernel gap from its sum', () => {
     expect(() =>
       decodeAnalyzerV1IterationOptimalityWaterfall(
-        waterfall({ ...BASE_BUCKETS, kernel_gap: 3, hardware_gap: 0.5, hardware_optimal: 4 }),
+        waterfall({
+          ...BASE_BUCKETS,
+          kernel_gap: 3,
+          power_gap: 0,
+          hardware_gap: 0.5,
+          hardware_optimal: 4,
+        }),
         WORKER,
         '7',
       ),
     ).toThrow(/reconcile/);
   });
 
-  it('reads a waterfall analyzed before R4a as a zero kernel gap', () => {
-    const decoded = decodeAnalyzerV1IterationOptimalityWaterfall(
-      waterfall({ ...BASE_BUCKETS, hardware_gap: 2, hardware_optimal: 4 }),
-      WORKER,
-      '7',
-    );
-    expect(decoded.level.buckets.kernelGap).toBe(0);
-    expect(decoded.level.buckets.powerGap).toBe(0);
-    expect(decoded.level.buckets.hardwareGap).toBe(2);
+  it('rejects a waterfall without the kernel and power gaps', () => {
+    expect(() =>
+      decodeAnalyzerV1IterationOptimalityWaterfall(
+        waterfall({ ...BASE_BUCKETS, hardware_gap: 2, hardware_optimal: 4 }),
+        WORKER,
+        '7',
+      ),
+    ).toThrow();
+  });
+
+  it('rejects a waterfall that still carries a communication bucket', () => {
+    expect(() =>
+      decodeAnalyzerV1IterationOptimalityWaterfall(
+        waterfall({
+          idle: 0,
+          imbalance: 1,
+          batching: 2,
+          communication: 1,
+          kernel_gap: 1,
+          power_gap: 0.5,
+          hardware_gap: 0.5,
+          hardware_optimal: 4,
+        }),
+        WORKER,
+        '7',
+      ),
+    ).toThrow(/reconcile/);
   });
 
   it('carries the scope and per-kernel R4a and R4b', () => {
     const scope = {
       balanced: 9,
       per_config_best: 7,
-      ignore_network: 6,
       sustained_limit: 5,
       achievable_limit: 4.5,
       hardware_limit: 4,
@@ -123,7 +152,6 @@ describe('optimality kernel and power gaps', () => {
       {
         balanced: 6,
         per_config_best: 5,
-        ignore_network: 4,
         sustained_limit: 3.5,
         achievable_limit: 3,
         hardware_limit: 2.5,
@@ -131,7 +159,6 @@ describe('optimality kernel and power gaps', () => {
       {
         balanced: 3,
         per_config_best: 2,
-        ignore_network: 2,
         sustained_limit: 1.5,
         achievable_limit: 1.5,
         hardware_limit: 1.5,
@@ -148,43 +175,15 @@ describe('optimality kernel and power gaps', () => {
     expect(decoded.kernels.map((kernel) => kernel.rungs.achievableLimit)).toEqual([3, 1.5]);
   });
 
-  it('reads a ladder analyzed before R4a sustained as R4a = R4b', () => {
-    const decoded = decodeAnalyzerV1IterationOptimalityKernelLadder(
-      ladder(
-        {
-          balanced: 9,
-          per_config_best: 7,
-          ignore_network: 6,
-          achievable_limit: 5,
-          hardware_limit: 4,
-        },
-        [
-          {
-            balanced: 9,
-            per_config_best: 7,
-            ignore_network: 6,
-            achievable_limit: 5,
-            hardware_limit: 4,
-          },
-        ],
+  it('rejects a ladder without the R4a and R4b rungs', () => {
+    expect(() =>
+      decodeAnalyzerV1IterationOptimalityKernelLadder(
+        ladder({ balanced: 9, per_config_best: 7, hardware_limit: 4 }, [
+          { balanced: 9, per_config_best: 7, hardware_limit: 4 },
+        ]),
+        WORKER,
+        '7',
       ),
-      WORKER,
-      '7',
-    );
-    expect(decoded.rungs.sustainedLimit).toBe(5);
-    expect(decoded.kernels[0].rungs.sustainedLimit).toBe(5);
-  });
-
-  it('reads a ladder analyzed before R4a as R4a = R4', () => {
-    const decoded = decodeAnalyzerV1IterationOptimalityKernelLadder(
-      ladder({ balanced: 9, per_config_best: 7, ignore_network: 6, hardware_limit: 4 }, [
-        { balanced: 9, per_config_best: 7, ignore_network: 6, hardware_limit: 4 },
-      ]),
-      WORKER,
-      '7',
-    );
-    expect(decoded.rungs.achievableLimit).toBe(6);
-    expect(decoded.rungs.sustainedLimit).toBe(6);
-    expect(decoded.kernels[0].rungs.achievableLimit).toBe(6);
+    ).toThrow();
   });
 });

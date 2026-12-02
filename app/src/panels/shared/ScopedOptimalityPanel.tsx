@@ -1,4 +1,4 @@
-import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Stack, Tooltip, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 
 import {
@@ -9,12 +9,15 @@ import {
 import { EvidenceSurfaceCard } from '../../ui/controls/EvidenceSurfaceCard';
 import { tokens } from '../../ui/theme';
 
-const RUNG_LABELS: Readonly<Record<string, string>> = {
-  r0_measured: 'R0 Measured',
-  r5_hardware_limit: 'R5 Hardware limit',
-  r6_segmented_necessary: 'R6 Segmented necessary',
-  r7_scope_fused_necessary: 'R7 Scope-fused necessary',
-};
+/** The rows a reader compares, in plain words; the Analyzer's rung name and
+ * definition stay in the tooltip. `Necessary work` shows only when the report
+ * carries R6. */
+const ROWS: readonly { key: string; label: string; rung: string }[] = [
+  { key: 'r0_measured', label: 'Now', rung: 'R0 Measured' },
+  { key: 'r4b_achievable_limit', label: 'Best measured rate', rung: 'R4b Achievable peak' },
+  { key: 'r5_hardware_limit', label: 'Hardware limit', rung: 'R5 Hardware limit' },
+  { key: 'r6_segmented_necessary', label: 'Necessary work', rung: 'R6 Segmented necessary' },
+];
 
 /** GPU-seconds span engineering units: scoped floors of a single operator run
  * from nanoseconds to whole seconds within one run. */
@@ -31,7 +34,9 @@ type FetchState =
   | { status: 'ready'; report: ScopedOptimalityReport }
   | { status: 'error'; message: string };
 
-/** On-demand scoped optimality (R0/R5/R6/R7) for one CostTree node. Compute is
+/** On-demand scoped optimality for one CostTree node: its GPU time now against
+ * the best measured rate (R4b), the hardware limit (R5) and, when the model's
+ * necessary work is labeled, R6. Compute is
  * explicit: the analyzer folds the whole artifact's cost log for the scope,
  * which is too heavy to fire on every node click. The `resetKey` names the
  * current selection; a different node must never leave stale numbers up. */
@@ -82,7 +87,17 @@ export default function ScopedOptimalityPanel({
   };
 
   const report = fetchState.status === 'ready' ? fetchState.report : null;
-  const r0 = report?.rungs.find((rung) => rung.key === 'r0_measured') ?? null;
+  const now = report?.rungs.find((rung) => rung.key === 'r0_measured') ?? null;
+  const rows =
+    report === null
+      ? []
+      : ROWS.flatMap((row) => {
+          const rung = report.rungs.find((candidate) => candidate.key === row.key);
+          return rung === undefined
+            ? []
+            : [{ ...row, rung, title: `${row.rung}: ${rung.definition}` }];
+        });
+  const fused = Object.keys(report?.fusedCommunicationLeaves ?? {});
 
   return (
     <EvidenceSurfaceCard {...evidence} data-testid="scoped-optimality-card" sx={{ p: '14px 15px' }}>
@@ -90,6 +105,10 @@ export default function ScopedOptimalityPanel({
         <Box>
           <Typography sx={{ fontFamily: tokens.serif, fontWeight: 600, fontSize: 16 }}>
             Scoped optimality
+          </Typography>
+          <Typography sx={{ mt: 0.5, fontSize: 11.5, color: tokens.sub }}>
+            Select a part of the cost tree to see its GPU time against the limits the same work
+            could reach.
           </Typography>
           <Typography sx={{ mt: 0.5, fontFamily: tokens.mono, fontSize: 10, color: tokens.sub }}>
             {caption ?? hint}
@@ -108,7 +127,7 @@ export default function ScopedOptimalityPanel({
         <Stack direction="row" alignItems="center" useFlexGap sx={{ mt: 1.5, gap: 1 }}>
           <CircularProgress size={14} />
           <Typography sx={{ fontFamily: tokens.mono, fontSize: 10, color: tokens.sub }}>
-            Folding this scope over the cost log…
+            Folding this part over the cost log…
           </Typography>
         </Stack>
       )}
@@ -124,12 +143,33 @@ export default function ScopedOptimalityPanel({
 
       {report !== null && (
         <Box sx={{ mt: 1.5 }}>
-          <Typography sx={{ fontFamily: tokens.mono, fontSize: 9.5, color: tokens.sub2 }}>
-            resolved {report.nodeLabel ?? report.canonicalPath} · {report.matchedWorkers}{' '}
-            {report.matchedWorkers === 1 ? 'worker' : 'workers'} ·{' '}
-            {report.matchedRows.toLocaleString()} cost rows · {report.descendantLeaves.length}{' '}
-            {report.descendantLeaves.length === 1 ? 'leaf' : 'leaves'}
-          </Typography>
+          <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap sx={{ gap: 0.75 }}>
+            <Typography sx={{ fontFamily: tokens.mono, fontSize: 9.5, color: tokens.sub2 }}>
+              {report.nodeLabel ?? report.canonicalPath} · {report.descendantLeaves.length}{' '}
+              {report.descendantLeaves.length === 1 ? 'kernel' : 'kernels'} ·{' '}
+              {report.matchedWorkers} {report.matchedWorkers === 1 ? 'worker' : 'workers'}
+            </Typography>
+            {fused.length > 0 && (
+              <Tooltip
+                title={`These kernels move data between GPUs inside a compute launch, so their time and gap include that network time: ${fused.join(', ')}`}
+              >
+                <Box
+                  component="span"
+                  data-testid="fused-communication-tag"
+                  sx={{
+                    px: 0.75,
+                    border: `1px solid ${tokens.hair}`,
+                    borderRadius: '999px',
+                    fontFamily: tokens.mono,
+                    fontSize: 9.5,
+                    color: tokens.sub,
+                  }}
+                >
+                  {fused.length} fused network+compute
+                </Box>
+              </Tooltip>
+            )}
+          </Stack>
           <Box
             component="table"
             sx={{
@@ -143,46 +183,49 @@ export default function ScopedOptimalityPanel({
                 fontSize: 10.5,
                 textAlign: 'left',
               },
-              '& td:last-of-type, & th:last-of-type': { textAlign: 'right' },
+              '& td:not(:first-of-type), & th:not(:first-of-type)': { textAlign: 'right' },
             }}
           >
             <thead>
               <tr>
-                <Box component="th" sx={{ color: tokens.sub }}>
-                  Rung
-                </Box>
+                <Box component="th" sx={{ color: tokens.sub }} />
                 <Box component="th" sx={{ color: tokens.sub }}>
                   GPU time
                 </Box>
                 <Box component="th" sx={{ color: tokens.sub }}>
-                  of R0
+                  Now is
                 </Box>
               </tr>
             </thead>
             <tbody>
-              {report.rungs.map((rung) => (
-                <tr key={rung.key}>
-                  <Box component="td" title={rung.definition}>
-                    {RUNG_LABELS[rung.key] ?? rung.key}
-                  </Box>
-                  <td>{fmtGpuSeconds(rung.gpuSeconds)}</td>
+              {rows.map((row) => (
+                <tr key={row.key}>
                   <td>
-                    {r0 !== null && r0.gpuSeconds > 0
-                      ? `${((rung.gpuSeconds / r0.gpuSeconds) * 100).toFixed(2)}%`
-                      : '—'}
+                    <Tooltip title={row.title} placement="left">
+                      <Box component="span" sx={{ cursor: 'help' }}>
+                        {row.label}
+                      </Box>
+                    </Tooltip>
+                  </td>
+                  <td>{fmtGpuSeconds(row.rung.gpuSeconds)}</td>
+                  <td>
+                    {row.key === 'r0_measured'
+                      ? ''
+                      : timesText(now?.gpuSeconds, row.rung.gpuSeconds)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </Box>
-          {report.omittedRungs.length > 0 && (
-            <Typography sx={{ mt: 1, fontFamily: tokens.mono, fontSize: 9, color: tokens.sub2 }}>
-              omitted at subtree scope:{' '}
-              {report.omittedRungs.map((omission) => omission.rung).join(', ')}
-            </Typography>
-          )}
         </Box>
       )}
     </EvidenceSurfaceCard>
   );
+}
+
+/** How many times the limit the current time is: `now / limit`. */
+function timesText(now: number | undefined, limit: number): string {
+  if (now === undefined || !(limit > 0)) return '—';
+  const ratio = now / limit;
+  return `${ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}×`;
 }
