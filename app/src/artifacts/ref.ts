@@ -611,10 +611,6 @@ export interface KernelKinds {
 export interface KernelKindEntry {
   readonly title: string;
   readonly category: string;
-  /** The kind moves data between GPUs inside a launch that also computes (a
-   * GEMM fused with an all-gather, a MoE layer that dispatches its own tokens).
-   * Optimality keeps it a local kernel, so its gap includes that network time. */
-  readonly fusesCommunication: boolean;
 }
 
 /** Hardware metadata is selected by the descriptor rather than a result id. */

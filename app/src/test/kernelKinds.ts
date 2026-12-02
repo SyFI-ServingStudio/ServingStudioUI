@@ -13,30 +13,26 @@ export const TEST_KERNEL_KINDS: KernelKinds = {
     'Other',
   ],
   kinds: {
-    single_gemm: { title: 'Dense GEMM', category: 'GEMM', fusesCommunication: false },
+    single_gemm: { title: 'Dense GEMM', category: 'GEMM' },
     flashinfer_attn_decode: {
       title: 'Paged decode attention',
       category: 'Attention',
-      fusesCommunication: false,
     },
     flashinfer_attn_prefill: {
       title: 'Causal prefill attention',
       category: 'Attention',
-      fusesCommunication: false,
     },
     kv_cache_append: {
       title: 'Paged KV cache append',
       category: 'Attention',
-      fusesCommunication: false,
     },
-    all_reduce: { title: 'All-reduce', category: 'Communication', fusesCommunication: false },
+    all_reduce: { title: 'All-reduce', category: 'Communication' },
     fused_ag_gemm: {
       title: 'All-gather fused GEMM',
       category: 'GEMM',
-      fusesCommunication: true,
     },
-    rms_norm: { title: 'RMSNorm', category: 'Normalization', fusesCommunication: false },
-    elementwise: { title: 'Elementwise byte pass', category: 'Other', fusesCommunication: false },
+    rms_norm: { title: 'RMSNorm', category: 'Normalization' },
+    elementwise: { title: 'Elementwise byte pass', category: 'Other' },
   },
 };
 
@@ -47,11 +43,7 @@ export const TEST_KERNEL_KINDS_WIRE = {
   kinds: Object.fromEntries(
     Object.entries(TEST_KERNEL_KINDS.kinds).map(([kind, entry]) => [
       kind,
-      {
-        title: entry.title,
-        category: entry.category,
-        fuses_communication: entry.fusesCommunication,
-      },
+      { title: entry.title, category: entry.category },
     ]),
   ),
 };
