@@ -85,7 +85,6 @@ function ladderRows(
     makeRow('R1 Busy', values('balanced', true, false)),
     makeRow('R2 Balanced', values('balanced', false, false)),
     makeRow('R3 Per-config best', values('perConfigBest', false, false)),
-    makeRow('R4 Ignore network', values('ignoreNetwork', false, false)),
     makeRow('R4a Sustained limit', values('sustainedLimit', false, false)),
     makeRow('R4b Achievable peak', values('achievableLimit', false, false)),
     makeRow('R5 Hardware limit', values('hardwareLimit', false, false)),
@@ -146,9 +145,18 @@ export function projectExactKernelLadder(
 
 const MAX_HEADROOM_KERNELS = 16;
 
+/** The hardware gap (R4b-R5) in the band of the resource that bounds it: a
+ * collective's gap is the network's (best bus bandwidth versus the one-way
+ * interconnect), any other location's is local compute or HBM. The location
+ * ladder does not say which of compute and memory bounds a local kernel (one
+ * location can hold leaves of both), so local work keeps one band. */
+function hardwareGapValues(kernel: OptimalityKernelLadderKernel): Record<string, number> {
+  const gap = Math.max(0, kernel.rungs.achievableLimit - kernel.rungs.hardwareLimit);
+  return kernel.isComm ? { hardwareGapNetwork: gap } : { hardwareGap: gap };
+}
+
 function kernelHeadroomRow(kernel: OptimalityKernelLadderKernel): OptimalityStackRow {
-  const { balanced, perConfigBest, ignoreNetwork, sustainedLimit, achievableLimit, hardwareLimit } =
-    kernel.rungs;
+  const { balanced, perConfigBest, sustainedLimit, achievableLimit, hardwareLimit } = kernel.rungs;
   const necessary = kernel.rungs.necessaryLimit;
   if (necessary !== null && necessary !== undefined) {
     return {
@@ -157,10 +165,9 @@ function kernelHeadroomRow(kernel: OptimalityKernelLadderKernel): OptimalityStac
       marker: kernel.necessaryWork?.underAccountedGpuSeconds ? necessary : undefined,
       values: {
         batching: Math.max(0, balanced - perConfigBest),
-        communication: Math.max(0, perConfigBest - ignoreNetwork),
-        kernelGap: Math.max(0, ignoreNetwork - sustainedLimit),
+        kernelGap: Math.max(0, perConfigBest - sustainedLimit),
         powerGap: Math.max(0, sustainedLimit - achievableLimit),
-        hardwareGap: Math.max(0, achievableLimit - hardwareLimit),
+        ...hardwareGapValues(kernel),
         redundant: Math.max(0, hardwareLimit - necessary),
         necessaryCovered: Math.min(hardwareLimit, necessary),
       },
@@ -171,10 +178,9 @@ function kernelHeadroomRow(kernel: OptimalityKernelLadderKernel): OptimalityStac
     total: balanced,
     values: {
       batching: Math.max(0, balanced - perConfigBest),
-      communication: Math.max(0, perConfigBest - ignoreNetwork),
-      kernelGap: Math.max(0, ignoreNetwork - sustainedLimit),
+      kernelGap: Math.max(0, perConfigBest - sustainedLimit),
       powerGap: Math.max(0, sustainedLimit - achievableLimit),
-      hardwareGap: Math.max(0, achievableLimit - hardwareLimit),
+      ...hardwareGapValues(kernel),
       hardwareOptimal: Math.max(0, hardwareLimit),
     },
   };
@@ -199,14 +205,19 @@ function collapseHeadroomRows(rows: readonly OptimalityStackRow[]): OptimalitySt
 
 /** Derive the screenshot-style per-kernel headroom bars from the same scoped
  * R2-R5 ladder used by the rung chart. This keeps cluster, pool, worker,
- * iteration, and selected-kernel views on one additive source of truth. */
-export function projectKernelHeadroom(ladder: KernelLadderProjection): KernelHeadroomProjection {
+ * iteration, and selected-kernel views on one additive source of truth.
+ * Locations past `maxKernels` fold into one `other` row; pass `Infinity` to
+ * keep every location. */
+export function projectKernelHeadroom(
+  ladder: KernelLadderProjection,
+  maxKernels: number = MAX_HEADROOM_KERNELS,
+): KernelHeadroomProjection {
   if (ladder.status !== 'ready') return ladder;
   const rows = ladder.kernels
     .map(kernelHeadroomRow)
     .filter((row) => row.total > OPTIMALITY_EPSILON_GPU_S);
   const underAccountedKernelCount = rows.filter((row) => row.marker !== undefined).length;
-  if (rows.length <= MAX_HEADROOM_KERNELS || ladder.kernelFilter !== null) {
+  if (rows.length <= maxKernels || ladder.kernelFilter !== null) {
     return {
       status: 'ready',
       rows,
@@ -215,8 +226,8 @@ export function projectKernelHeadroom(ladder: KernelLadderProjection): KernelHea
       underAccountedKernelCount,
     };
   }
-  const visibleRows = rows.slice(0, MAX_HEADROOM_KERNELS);
-  const collapsedRows = rows.slice(MAX_HEADROOM_KERNELS);
+  const visibleRows = rows.slice(0, maxKernels);
+  const collapsedRows = rows.slice(maxKernels);
   return {
     status: 'ready',
     rows: [...visibleRows, collapseHeadroomRows(collapsedRows)],

@@ -25,7 +25,6 @@ export const OPTIMALITY_FAMILIES: readonly OptimalityFamily[] = [
   { key: 'hardwareGap', label: 'hardware gap', color: colors.hardwareGap },
   { key: 'powerGap', label: 'power gap', color: colors.powerGap },
   { key: 'kernelGap', label: 'kernel gap', color: colors.kernelGap },
-  { key: 'communication', label: 'communication', color: colors.communication },
   { key: 'batching', label: 'batching', color: colors.batching },
   { key: 'imbalance', label: 'imbalance', color: colors.imbalance },
   { key: 'idle', label: 'idle', color: colors.idle },
@@ -46,7 +45,6 @@ export const OPTIMALITY_KERNEL_FAMILIES: readonly OptimalityFamily[] = [
   { key: 'hardwareGap', label: 'hardware gap', color: colors.hardwareGap },
   { key: 'powerGap', label: 'power gap', color: colors.powerGap },
   { key: 'kernelGap', label: 'kernel gap', color: colors.kernelGap },
-  { key: 'communication', label: 'communication', color: colors.communication },
   { key: 'batching', label: 'batching', color: colors.batching },
 ];
 
@@ -55,6 +53,25 @@ export const OPTIMALITY_KERNEL_NECESSARY_WORK_FAMILIES: readonly OptimalityFamil
   { key: 'redundant', label: 'redundant work', color: colors.redundant },
   ...OPTIMALITY_KERNEL_FAMILIES.slice(1),
 ];
+
+/** Add the network hardware-gap band beside the local one, for rows that carry
+ * `hardwareGapNetwork` (collective locations). */
+export function withNetworkHardwareGap(
+  families: readonly OptimalityFamily[],
+): readonly OptimalityFamily[] {
+  return families.flatMap((family) =>
+    family.key === 'hardwareGap'
+      ? [
+          { ...family, label: 'hardware gap (compute / memory)' },
+          {
+            key: 'hardwareGapNetwork',
+            label: 'hardware gap (network)',
+            color: colors.hardwareGapNetwork,
+          },
+        ]
+      : [family],
+  );
+}
 
 export interface OptimalityStackRow {
   label: string;
@@ -178,7 +195,8 @@ export function optimalityStackOption(
               name: 'under-accounted necessary work',
               type: 'scatter' as const,
               symbol: 'diamond',
-              symbolSize: 11,
+              symbolSize: 14,
+              z: 5,
               data: rows.map((row, index) =>
                 row.marker === undefined
                   ? '-'
@@ -187,7 +205,13 @@ export function optimalityStackOption(
                       index,
                     ],
               ),
-              itemStyle: { color: colors.violation },
+              // Outlined so it stays visible on the warm batching segment,
+              // whose fill is close to the marker's own.
+              itemStyle: {
+                color: colors.violation,
+                borderColor: colors.foregroundOnAccent,
+                borderWidth: 1.5,
+              },
             },
           ]
         : []),

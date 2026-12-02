@@ -139,8 +139,8 @@ export interface ReadyOptimalityKernels {
 export type OptimalityKernelsProjection =
   ReadyOptimalityKernels | OptimalityNotReady | { status: 'scope_missing'; reason: string };
 
-/** The per-kernel bars: each location's Real split into batching / communication /
- * hardware-gap / hardware-optimal (already top-N + `other` from the analyzer). */
+/** The per-kernel bars: each location's Real split into batching / kernel gap /
+ * power gap / hardware gap / hardware-optimal (already top-N + `other` from the analyzer). */
 export function projectOptimalityKernels(
   subject: SubjectResult<'optimality'>,
 ): OptimalityKernelsProjection {

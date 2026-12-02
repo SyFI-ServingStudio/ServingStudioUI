@@ -108,7 +108,7 @@ describe('the run layout', () => {
       frame: {
         idx: '03',
         title: 'Optimality analysis',
-        sub: 'R0-R5 · batching · communication · hardware headroom',
+        sub: 'R0-R7 · batching · kernel · hardware headroom',
         accent: 'optimality',
       },
     });

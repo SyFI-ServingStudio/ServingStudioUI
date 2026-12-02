@@ -249,7 +249,7 @@ export interface PredictionOptimalityWaterfallRef {
   readonly mode: 'unlocked' | 'batch_locked';
 }
 
-/** On-demand R0/R5/R6/R7 analysis for one CostTree subtree. */
+/** On-demand R0-R7 analysis for one CostTree subtree. */
 export type ScopedOptimalitySelector =
   | { readonly path: string; readonly label?: string }
   | { readonly path?: string; readonly label: string };
@@ -600,11 +600,17 @@ export interface KernelKindsRef {
   readonly kind: 'kernelKinds';
 }
 
-/** How each kernel kind's DOC names it and which category (family) holds it. */
+/** How each kernel kind's DOC names it, which category (family) holds it, and
+ * whether it fuses communication into compute. */
 export interface KernelKinds {
   /** The DOC categories, in the order the kernel library lists them. */
   readonly categories: readonly string[];
-  readonly kinds: Readonly<Record<string, { readonly title: string; readonly category: string }>>;
+  readonly kinds: Readonly<Record<string, KernelKindEntry>>;
+}
+
+export interface KernelKindEntry {
+  readonly title: string;
+  readonly category: string;
 }
 
 /** Hardware metadata is selected by the descriptor rather than a result id. */

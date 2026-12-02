@@ -27,5 +27,11 @@ export function parseKernelKinds(body: unknown): KernelKinds {
       throw new Error(`kinds.${kind}: category ${entry.category} is not one of the categories`);
     }
   }
-  return { categories: value.categories, kinds: value.kinds };
+  const kinds = Object.fromEntries(
+    Object.entries(value.kinds).map(([kind, entry]) => [
+      kind,
+      { title: entry.title, category: entry.category },
+    ]),
+  );
+  return { categories: value.categories, kinds };
 }

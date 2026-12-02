@@ -64,7 +64,6 @@ function ladder(): OptimalityKernelLadderData {
     rungs: {
       balanced: hardwareLimit * 2,
       perConfigBest: hardwareLimit * 1.5,
-      ignoreNetwork: hardwareLimit * 1.2,
       sustainedLimit: hardwareLimit * 1.15,
       achievableLimit: hardwareLimit * 1.1,
       hardwareLimit,
@@ -79,7 +78,6 @@ function ladder(): OptimalityKernelLadderData {
       busy: 9,
       balanced: 8,
       perConfigBest: 6,
-      ignoreNetwork: 5,
       sustainedLimit: 4.7,
       achievableLimit: 4.5,
       hardwareLimit: 4,

@@ -7,6 +7,9 @@ export interface ChartFocusPayload {
   option: EChartsOption;
   /** Let dense charts use the whole viewport instead of the standard dialog. */
   fullScreen?: boolean;
+  /** Chart height in px for a full-screen chart with more rows than fit: the
+   * dialog scrolls when this exceeds the space under its header. */
+  contentHeight?: number;
   /** Short, chart-specific interaction guidance shown beside the caption. */
   interactionHint?: string;
 }
